@@ -1,9 +1,9 @@
 import {columns,directoryModel,standard,label as standardLabel,visible} from './directoryModel'
 import {parseHouseCSV} from './houseCSV'
 import {downloadCSV} from './ui'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowLeft, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, House,
+  Upload, Download, ArrowLeft, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, House,
   KeyRound, ListFilter, Pencil, Plus, Search, Settings2, Trash2, UserRound, UsersRound
 } from 'lucide-react'
 import { useApp, Sheet, Confirm, Empty, ExportButtons } from './ui'
@@ -392,6 +392,7 @@ const emptyFilters = { search: '', key: 'ward', match: '', page: 0 }
 
 function Registry({ tab, filters, setFilters, edit, remove, view, open }) {
   const { t, data, mutate, toast } = useApp()
+  const fileInput=useRef(null)
   const [uploading,setUploading]=useState(false)
   const specs=columns(data,'home',t).map(col=>({...col,field:data.fields.find(f=>'extra.'+f.id===col.id)}))
   specs.push({key:'password',id:'login.password',title:t('Family login password','കുടുംബ ലോഗിൻ പാസ്‌വേഡ്')})
@@ -432,16 +433,48 @@ function Registry({ tab, filters, setFilters, edit, remove, view, open }) {
     <div className="toolbar"><input type="search" aria-label={t('Search homes and members','വീടുകളും അംഗങ്ങളും തിരയുക')} placeholder={t('Search homes and members','വീടുകളും അംഗങ്ങളും തിരയുക')} value={filters.search} onChange={e=>change({search:e.target.value})}/><button className="btn primary" onClick={()=>edit('home')}>{t('Add home','വീട് ചേർക്കുക')}</button></div>
     <div className="form-grid"><select aria-label={t('Filter field','ഫിൽറ്റർ')} value={selected.id} onChange={e=>change({key:e.target.value,match:''})}>{model.filterOptions.map(c=><option key={c.id+c.target} value={c.id}>{c.target==='home'?t('Home','വീട്'):t('Member','അംഗം')} · {c.title}</option>)}</select>
     <select aria-label={t('Filter value','മൂല്യം')} value={filters.match} onChange={e=>change({match:e.target.value,key:selected.id})}><option value="">{t('All','എല്ലാം')}</option>{Array.from(values,([k,v])=><option value={k} key={k}>{v}</option>)}</select></div>
-    <div className="toolbar"><button className="btn" onClick={()=>downloadCSV('Households template',headers,[])}>{t('Download household CSV template','വീടുകളുടെ CSV മാതൃക ഡൗൺലോഡ്')}</button>
-    <label>{t('Upload households (CSV)','വീടുകൾ അപ്‌ലോഡ് ചെയ്യുക (CSV)')}<input type="file" accept=".csv,text/csv" disabled={uploading} onChange={upload}/></label></div>
+    <div className="dir-csv-actions"><button className="btn" onClick={()=>downloadCSV('Households template',headers,[])}><Download size={16} aria-hidden/>{t('Download household CSV template','വീടുകളുടെ CSV മാതൃക ഡൗൺലോഡ്')}</button>
+    <button className="btn" disabled={uploading} onClick={()=>fileInput.current?.click()}><Upload size={16} aria-hidden/>{uploading?t('Uploading…','അപ്‌ലോഡ് ചെയ്യുന്നു…'):t('Upload households (CSV)','വീടുകൾ അപ്‌ലോഡ് ചെയ്യുക (CSV)')}</button>
+    <input hidden ref={fileInput} type="file" accept=".csv,text/csv" onChange={upload}/></div>
     <div className="directory-cards">{results.map(({home,people,matchingMembers})=><button className="house-box" onClick={()=>open(home.id)} key={home.id}><House/><strong>{home.number}</strong><h3>{visible(data,'home','name')&&home.name}</h3><small>{people.length} {t('members','അംഗങ്ങൾ')} · {t('Aged 5+','പ്രായം 5+')} · {home.eligibleMembers} {visible(data,'home','ward')&&home.ward}</small>{filters.search&&<p>{matchingMembers.map(m=>m.name).join(', ')}</p>}</button>)}</div>
     {!results.length&&<p>{t('No matching homes','വീടുകൾ കണ്ടെത്തിയില്ല')}</p>}
     <div className="toolbar"><select style={{width:'auto'}} aria-label={t('Report','റിപ്പോർട്ട്')} value={report} onChange={e=>setReport(Number(e.target.value))}><option value="0">{t('Households','വീടുകൾ')}</option><option value="1">{t('Family members','കുടുംബാംഗങ്ങൾ')}</option></select>{report===1 && <button className="btn" onClick={()=>downloadCSV(current.name+' template',current.template,[])}>{t('Download CSV template','CSV മാതൃക ഡൗൺലോഡ്')}</button>}<ExportButtons {...current}/></div></div>
 }
 function Builtins(){
- const {data,t,mutate}=useApp()
- return <details className="card"><summary>{t('Standard fields','നിലവിലുള്ള ഫീൽഡുകൾ')}</summary>{Object.entries(standard).map(([target,keys])=><section key={target}><h3>{target==='home'?t('Home','വീട്'):t('Members','അംഗങ്ങൾ')}</h3>{keys.map(key=><div key={key} className="toolbar"><span>{data.settings.labels?.[target+'.'+key] || standardLabel(key,t,target)}</span>
- <button className="btn sm" onClick={()=>{const label=window.prompt(t('Field name','ഫീൽഡിന്റെ പേര്'),data.settings.labels?.[target+'.'+key] || standardLabel(key,t,target));if(label?.trim())mutate('/fields/builtin','PUT',{target,key,label:label.trim()},t('Field saved','ഫീൽഡ് സേവ് ചെയ്തു'))}}>{t('Edit','തിരുത്തുക')}</button>{key!=='number' && <button className="btn sm" onClick={()=>mutate('/fields/builtin','PUT',{target,key,removed:visible(data,target,key)},t('Fields updated','ഫീൽഡുകൾ പുതുക്കി'))}>{visible(data,target,key)?t('Remove','നീക്കുക'):t('Restore','തിരികെ ചേർക്കുക')}</button>}</div>)}</section>)}</details>
+  const {data,t,mutate}=useApp()
+  const [editing,setEditing]=useState(null)
+  const [name,setName]=useState('')
+  const [saving,setSaving]=useState(false)
+  async function save(event){
+    event.preventDefault()
+    if(saving || !name.trim()) return
+    setSaving(true)
+    try {
+      const result=await mutate('/fields/builtin','PUT',{...editing,label:name.trim()},t('Field saved','ഫീൽഡ് സേവ് ചെയ്തു'))
+      if(result)setEditing(null)
+    } finally {setSaving(false)}
+  }
+  return <details className="dir-standard"><summary>{t('Standard fields','നിലവിലുള്ള ഫീൽഡുകൾ')}</summary>
+    <div className="dir-field-groups">{Object.entries(standard).map(([target,keys])=><section key={target}>
+      <h3>{target==='home'?t('Home','വീട്'):t('Members','അംഗങ്ങൾ')}</h3>
+      {keys.map(key=>{
+        const title=data.settings.labels?.[target+'.'+key] || standardLabel(key,t,target)
+        const shown=visible(data,target,key)
+        return <div className="dir-field-row" key={key}>
+          {editing?.target===target && editing.key===key ?
+            <form className="dir-field-editor" onSubmit={save}>
+              <input aria-label={t('Field name','ഫീൽഡിന്റെ പേര്')} autoFocus required maxLength={150} value={name} onChange={e=>setName(e.target.value)}/>
+              <div className="dir-field-actions"><button className="btn primary sm" disabled={saving || !name.trim()}>{t('Save','സേവ് ചെയ്യുക')}</button>
+              <button type="button" className="btn sm" disabled={saving} onClick={()=>setEditing(null)}>{t('Cancel','റദ്ദാക്കുക')}</button></div>
+            </form> : <>
+            <span className={shown?'':'muted'}>{title}</span>
+            <div className="dir-field-actions"><button className="btn sm" disabled={saving} aria-label={t('Edit','തിരുത്തുക')+' '+title} onClick={()=>{setName(title);setEditing({target,key})}}><Pencil size={14}/>{t('Edit','തിരുത്തുക')}</button>
+            {key!=='number' && <button className="icon-btn" title={shown?t('Hide field','മറയ്ക്കുക'):t('Restore field','തിരികെ ചേർക്കുക')} aria-label={(shown?t('Hide','മറയ്ക്കുക'):t('Restore','തിരികെ ചേർക്കുക'))+' '+title} onClick={()=>mutate('/fields/builtin','PUT',{target,key,removed:shown},t('Fields updated','ഫീൽഡുകൾ പുതുക്കി'))}>{shown?<EyeOff size={16}/>:<Eye size={16}/>}</button>}</div>
+          </>}
+        </div>
+      })}
+    </section>)}</div>
+  </details>
 }
 function DeleteRecord({ target, record, onClose, done }) {
   const { t, mutate } = useApp()
