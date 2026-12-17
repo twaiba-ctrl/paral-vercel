@@ -37,6 +37,7 @@ function PaymentForm({mode,existing,onClose,done}){
   const {data,admin,t,mutate,lang}=useApp()
   const isDue=mode==='due'||!!existing
   const [homeId,setHomeId]=useState(admin?'':String(data.user.id))
+  const [programmeId,setProgrammeId]=useState('')
   const [title,setTitle]=useState(existing?.title||'')
   const [amount,setAmount]=useState(existing?.amount||'')
   const [dueDate,setDueDate]=useState('')
@@ -49,7 +50,7 @@ function PaymentForm({mode,existing,onClose,done}){
     if(busy)return
     setBusy(true)
     const message=admin?(isDue?t('Due added','കുടിശ്ശിക ചേർത്തു'):t('Donation recorded','സംഭാവന രേഖപ്പെടുത്തി')):t('Payment submitted for review','പണമടവ് പരിശോധനയ്ക്ക് സമർപ്പിച്ചു')
-    const payload={kind:isDue?'due':'donation',homeId:homeId==='all'?'all':Number(homeId),title,amount:Number(amount),dueDate,reference,status}
+    const payload={programmeId,kind:isDue?'due':'donation',homeId:homeId==='all'?'all':Number(homeId),title,amount:Number(amount),dueDate,reference,status}
     const result=existing?await mutate('/payments/'+existing.id,'PUT',{reference,status},message):await mutate('/payments','POST',payload,message)
     setBusy(false)
     if(result)done(status)
@@ -63,6 +64,10 @@ function PaymentForm({mode,existing,onClose,done}){
           {data.homes.map(h=><option key={h.id} value={h.id}>{h.number} · {h.name}</option>)}
         </select>
       </label>}
+      <label>{t('Programme','പരിപാടി')}<select value={programmeId} onChange={e=>{
+        setProgrammeId(e.target.value)
+        if(!title)setTitle(data.events.find(event=>event.id===Number(e.target.value))?.title||'')
+      }}><option value="">{t('General payment','പൊതു പണമടവ്')}</option>{data.events.filter(e=>e.kind==='event').map(e=><option key={e.id} value={e.id}>{e.title} · {e.date}</option>)}</select></label>
       <label>{t('Purpose','ആവശ്യം')}
         <input placeholder={isDue?t('e.g. Monthly contribution','ഉദാ. മാസവരി'):t('e.g. Masjid fund','ഉദാ. പള്ളി ഫണ്ട്')} value={title} onChange={e=>setTitle(e.target.value)} maxLength={160} required/>
       </label>
@@ -168,6 +173,13 @@ export default function Donations(){
     return [p.title,h.name,h.number,p.reference].join(' ').toLowerCase().includes(query.trim().toLowerCase())
   }).sort((a,b)=>status==='paid'?b.paidAt.localeCompare(a.paidAt):b.id-a.id)
   const homeLabel=p=>{const h=homeFor(p.homeId);return h.number+' · '+h.name}
+  const funds=new Map()
+  if(admin)for(const payment of payments){
+    const key=payment.programme_id?'event-'+payment.programme_id:'purpose-'+payment.title.trim().toLowerCase()
+    const fund=funds.get(key)||{name:data.events.find(e=>e.id===payment.programme_id)?.title||payment.programme_title||payment.title,paise:0,count:0}
+    if(payment.status==='paid'){fund.paise+=Math.round(payment.amount*100);fund.count++}
+    funds.set(key,fund)
+  }
   return <div className="stack payments-page">
     <div className="toolbar">
       <div className="row">
@@ -176,6 +188,8 @@ export default function Donations(){
       </div>
       {admin&&<button className="btn white" onClick={()=>go('settings')}><Settings2/>{t('Payment settings','പണമടവ് ക്രമീകരണങ്ങൾ')}</button>}
     </div>
+    {admin && funds.size>0 && <section className="card stack"><h2>{t('Collections by programme or purpose','പരിപാടി / ആവശ്യത്തിനനുസരിച്ചുള്ള വരവ്')}</h2>
+      {Array.from(funds,([key,f])=><div className="toolbar" key={key}><span>{f.name} <small>({f.count} {t('paid','അടച്ചവ')})</small></span><strong>{rupees(f.paise/100,lang)}</strong></div>)}</section>}
     <div className="payment-tabs">
       {tabs.map(s=>{
         const rows=payments.filter(p=>p.status===s)

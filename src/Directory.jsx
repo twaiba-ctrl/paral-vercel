@@ -394,8 +394,11 @@ function Registry({ tab, filters, setFilters, edit, remove, view, open }) {
   const { t, data, mutate, toast } = useApp()
   const fileInput=useRef(null)
   const [uploading,setUploading]=useState(false)
-  const specs=columns(data,'home',t).map(col=>({...col,field:data.fields.find(f=>'extra.'+f.id===col.id)}))
-  specs.push({key:'password',id:'login.password',title:t('Family login password','കുടുംബ ലോഗിൻ പാസ്‌വേഡ്')})
+  const [report,setReport]=useState(0)
+  const memberCSV=report===1
+  const specs=columns(data,memberCSV?'member':'home',t).map(col=>({...col,field:data.fields.find(f=>'extra.'+f.id===col.id)}))
+  if(memberCSV)specs.unshift({key:'homeNumber',id:'home.number',title:columns(data,'home',t).find(c=>c.key==='number').title})
+  else specs.push({key:'password',id:'login.password',title:t('Family login password','കുടുംബ ലോഗിൻ പാസ്‌വേഡ്')})
   const headers=specs.map(c=>specs.filter(v=>v.title===c.title).length>1 ? c.title+' ['+c.id+']' : c.title)
   async function upload(event){
     const file=event.target.files[0]
@@ -421,24 +424,23 @@ function Registry({ tab, filters, setFilters, edit, remove, view, open }) {
         })
         return row
       })
-      await mutate('/homes/import','POST',{rows},t('Households imported','വീടുകൾ ചേർത്തു'))
+      await mutate(memberCSV?'/members/import':'/homes/import','POST',{rows},memberCSV?t('Members imported','അംഗങ്ങളെ ചേർത്തു'):t('Households imported','വീടുകൾ ചേർത്തു'))
     }catch(error){toast(error.message,'error')}finally{setUploading(false)}
   }
   const model=directoryModel(data,t)
   const {selected,values,results}=model.filter(filters)
-  const [report,setReport]=useState(0)
   const current=model.reports(results)[report]
   const change=patch=>setFilters({...filters,...patch})
   return <div className="stack">
     <div className="toolbar"><input type="search" aria-label={t('Search homes and members','വീടുകളും അംഗങ്ങളും തിരയുക')} placeholder={t('Search homes and members','വീടുകളും അംഗങ്ങളും തിരയുക')} value={filters.search} onChange={e=>change({search:e.target.value})}/><button className="btn primary" onClick={()=>edit('home')}>{t('Add home','വീട് ചേർക്കുക')}</button></div>
     <div className="form-grid"><select aria-label={t('Filter field','ഫിൽറ്റർ')} value={selected.id} onChange={e=>change({key:e.target.value,match:''})}>{model.filterOptions.map(c=><option key={c.id+c.target} value={c.id}>{c.target==='home'?t('Home','വീട്'):t('Member','അംഗം')} · {c.title}</option>)}</select>
     <select aria-label={t('Filter value','മൂല്യം')} value={filters.match} onChange={e=>change({match:e.target.value,key:selected.id})}><option value="">{t('All','എല്ലാം')}</option>{Array.from(values,([k,v])=><option value={k} key={k}>{v}</option>)}</select></div>
-    <div className="dir-csv-actions"><button className="btn" onClick={()=>downloadCSV('Households template',headers,[])}><Download size={16} aria-hidden/>{t('Download household CSV template','വീടുകളുടെ CSV മാതൃക ഡൗൺലോഡ്')}</button>
-    <button className="btn" disabled={uploading} onClick={()=>fileInput.current?.click()}><Upload size={16} aria-hidden/>{uploading?t('Uploading…','അപ്‌ലോഡ് ചെയ്യുന്നു…'):t('Upload households (CSV)','വീടുകൾ അപ്‌ലോഡ് ചെയ്യുക (CSV)')}</button>
+    <div className="dir-csv-actions"><select style={{width:'auto'}} aria-label={t('Report','റിപ്പോർട്ട്')} value={report} onChange={e=>setReport(Number(e.target.value))}><option value="0">{t('Households','വീടുകൾ')}</option><option value="1">{t('Family members','കുടുംബാംഗങ്ങൾ')}</option></select><button className="btn" onClick={()=>downloadCSV(memberCSV?'Members template':'Households template',headers,[])}><Download size={16} aria-hidden/>{memberCSV?t('Download member CSV template','അംഗങ്ങളുടെ CSV മാതൃക'):t('Download household CSV template','വീടുകളുടെ CSV മാതൃക ഡൗൺലോഡ്')}</button>
+    <button className="btn" disabled={uploading} onClick={()=>fileInput.current?.click()}><Upload size={16} aria-hidden/>{uploading?t('Uploading…','അപ്‌ലോഡ് ചെയ്യുന്നു…'):memberCSV?t('Upload members (CSV)','അംഗങ്ങളെ അപ്‌ലോഡ് ചെയ്യുക (CSV)'):t('Upload households (CSV)','വീടുകൾ അപ്‌ലോഡ് ചെയ്യുക (CSV)')}</button>
     <input hidden ref={fileInput} type="file" accept=".csv,text/csv" onChange={upload}/></div>
     <div className="directory-cards">{results.map(({home,people,matchingMembers})=><button className="house-box" onClick={()=>open(home.id)} key={home.id}><House/><strong>{home.number}</strong><h3>{visible(data,'home','name')&&home.name}</h3><small>{people.length} {t('members','അംഗങ്ങൾ')} · {t('Aged 5+','പ്രായം 5+')} · {home.eligibleMembers} {visible(data,'home','ward')&&home.ward}</small>{filters.search&&<p>{matchingMembers.map(m=>m.name).join(', ')}</p>}</button>)}</div>
     {!results.length&&<p>{t('No matching homes','വീടുകൾ കണ്ടെത്തിയില്ല')}</p>}
-    <div className="toolbar"><select style={{width:'auto'}} aria-label={t('Report','റിപ്പോർട്ട്')} value={report} onChange={e=>setReport(Number(e.target.value))}><option value="0">{t('Households','വീടുകൾ')}</option><option value="1">{t('Family members','കുടുംബാംഗങ്ങൾ')}</option></select>{report===1 && <button className="btn" onClick={()=>downloadCSV(current.name+' template',current.template,[])}>{t('Download CSV template','CSV മാതൃക ഡൗൺലോഡ്')}</button>}<ExportButtons {...current}/></div></div>
+    <div className="toolbar"><ExportButtons {...current}/></div></div>
 }
 function Builtins(){
   const {data,t,mutate}=useApp()

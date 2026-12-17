@@ -52,6 +52,10 @@ export function columns(data, target, t) {
         return option ? t(...option) : row[key] ?? ''
       },
     })),
+    ...(target==='member' && visible(data,target,'age') ? [{
+      key:'dob',target,id:'member.dob',title:t('Date of birth (YYYY-MM-DD)','ജനനത്തീയതി (YYYY-MM-DD)'),
+      raw:row=>row.dob || '', read:row=>row.dob || ''
+    }]:[]),
     ...data.fields.filter(field => field.target === target).map(field => ({
       title: field.label, target, id: 'extra.' + field.id,
       raw(row) {

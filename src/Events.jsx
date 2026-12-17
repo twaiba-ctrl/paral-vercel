@@ -417,6 +417,10 @@ function TrackingTable({ event }) {
               <td><span className={token.redeemed ? 'badge green' : 'badge gold'}>{token.redeemed ? redeemed : pending}</span></td>
               <td data-label={headers[6]}>{token.eligibleMembers ?? '—'}</td>
               <td><div className="row">
+                <button className="btn sm" disabled={!!busy || !!token.released} onClick={async()=>{
+                  setBusy(token.id)
+                  try{await mutate('/tokens/'+token.id+'/release','PUT',{},t('QR released to household','വീട്ടിലേക്ക് QR അനുവദിച്ചു'))}finally{setBusy(null)}
+                }}>{token.released?t('QR released','QR അനുവദിച്ചു'):t('Release QR','QR അനുവദിക്കുക')}</button>
                 <button className={'btn sm' + (token.redeemed ? '' : ' primary')} disabled={!!busy}
                   onClick={() => toggle(token)}>
                   {token.redeemed ? <><Undo2 size={15} />{t('Undo', 'തിരിച്ചെടുക്കുക')}</>
@@ -502,6 +506,17 @@ function TokenAdmin({ selected, setSelected }) {
   </div>
 }
 
+function HouseholdQR({token}){
+  const {t,toast}=useApp()
+  const [url,setUrl]=useState('')
+  useEffect(()=>{
+    let active=true
+    import('qrcode').then(({default:qr})=>qr.toDataURL(token.qrCode,{width:320,margin:4})).then(value=>{if(active)setUrl(value)}).catch(()=>{if(active)toast(t('QR unavailable','QR ലഭ്യമല്ല'),'error')})
+    return ()=>{active=false}
+  },[token.qrCode])
+  return url && <div className="stack"><img width="180" height="180" src={url} alt={t('Food pass QR','ഭക്ഷണ പാസ് QR')}/><a className="btn" download={'food-pass-'+token.number+'.png'} href={url}>{t('Download QR','QR ഡൗൺലോഡ്')}</a></div>
+}
+
 function Pass({ event, token }) {
   const { data, t, lang } = useApp()
   const home = data.homes[0]
@@ -526,6 +541,7 @@ function Pass({ event, token }) {
         <h2>{event.title}</h2>
       </div>
       <EventMeta event={event} />
+      {token.qrCode?<HouseholdQR token={token}/>:<p>{t('Waiting for QR release','QR അനുവദിക്കാൻ കാത്തിരിക്കുന്നു')}</p>}
       <div className="ev-pass-count">
         <div>{t('Home number', 'വീട്ടുനമ്പർ')}<strong>{home.number}</strong>{home.name}</div>
         <div>{t('Tokens', 'ടോക്കണുകൾ')}<strong>{token.count}</strong></div>

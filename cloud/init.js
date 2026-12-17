@@ -20,8 +20,9 @@ export async function initialize(url,{source,password}={}) {
     await pg.query('BEGIN')
     await pg.query(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'))
     if(sqlite){
-      for(const table of ['admins','homes','members','custom_fields','events_posts','posters','food_tokens','payments','settings','messages','push_keys','push_devices','push_sent']){
+      for(const table of ['admins','homes','members','custom_fields','events_posts','posters','food_tokens','payments','settings','messages','push_keys','push_devices','push_sent','directory_labels','qr_releases','food_releases','payment_programmes']){
         const columns=sqlite.prepare('PRAGMA table_info('+table+')').all().map(r=>r.name)
+        if (!columns.length) continue
         const sql='INSERT INTO '+table+' ('+columns.map(c=>'"'+c.toLowerCase()+'"').join(',')+') VALUES ('+columns.map((_,i)=>'$'+(i+1)).join(',')+')'
         for(const row of sqlite.prepare('SELECT * FROM '+table).iterate())await pg.query(sql,columns.map(c=>row[c] instanceof Uint8Array?Buffer.from(row[c]):row[c]))
         const expected=sqlite.prepare('SELECT count(*) AS n FROM '+table).get().n

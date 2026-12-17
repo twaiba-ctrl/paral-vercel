@@ -24,10 +24,13 @@ function state(db, user) {
     FROM homes ${home ? 'WHERE id=?' : ''} ORDER BY id DESC`).all(...scope)
   const withinHome = home ? 'WHERE homeId=?' : ''
   const members = db.prepare(`SELECT * FROM members ${withinHome} ORDER BY id`).all(...scope)
-  const tokens = db.prepare(`SELECT id,homeId,eventId,count,eligibleMembers,number,createdAt,redeemed${home ? '' : ',qrCode'} FROM food_tokens WHERE eventId IN (SELECT id FROM events_posts WHERE endAt>strftime('%Y-%m-%dT%H:%M','now','+330 minutes')) ${home?'AND homeId=?':''} ORDER BY id DESC`).all(...scope)
-  const payments = db.prepare(`SELECT id,homeId,kind,title,paise/100.0 AS amount,dueDate,reference,status,createdAt,paidAt
+  const tokens = db.prepare(`SELECT id,homeId,eventId,count,eligibleMembers,number,createdAt,redeemed,(SELECT released FROM qr_releases WHERE token_id=food_tokens.id) AS released,
+    ${home?'CASE WHEN EXISTS(SELECT 1 FROM qr_releases WHERE token_id=food_tokens.id) THEN qrCode END':'qrCode'} AS qrCode FROM food_tokens WHERE eventId IN (SELECT id FROM events_posts WHERE endAt>strftime('%Y-%m-%dT%H:%M','now','+330 minutes')) ${home?'AND homeId=?':''} ORDER BY id DESC`).all(...scope)
+  const payments = db.prepare(`SELECT id,homeId,kind,title,paise/100.0 AS amount,dueDate,reference,status,createdAt,paidAt,
+    (SELECT programme_id FROM payment_programmes WHERE payment_id=payments.id) AS programme_id,
+    (SELECT programme_title FROM payment_programmes WHERE payment_id=payments.id) AS programme_title
     FROM payments ${withinHome} ORDER BY id DESC`).all(...scope)
-  const events = db.prepare('SELECT * FROM events_posts ORDER BY id DESC').all()
+  const events = db.prepare('SELECT *, (SELECT released FROM food_releases WHERE event_id=events_posts.id) AS released FROM events_posts ORDER BY id DESC').all()
   const fields = db.prepare('SELECT * FROM custom_fields ORDER BY id').all()
   const settings = db.prepare('SELECT removedFields,upiId,donationNote FROM settings WHERE id=1').get()
   settings.labels=Object.fromEntries(db.prepare('SELECT field,label FROM directory_labels').all().map(row=>[row.field,row.label]))
@@ -133,6 +136,9 @@ function errorHandler(error, req, res, next) {
 
 export async function createApp(directory = process.env.DATA_DIR || resolve(root, 'data'), distPath=resolve(root,'dist'), databaseUrl, serverless=false) {
   const db = databaseUrl ? (await import('../cloud/postgres.js')).openPostgres(databaseUrl) : await openDatabase(directory)
+  db.exec('CREATE TABLE IF NOT EXISTS qr_releases (token_id INTEGER PRIMARY KEY REFERENCES food_tokens(id) ON DELETE CASCADE, released TEXT NOT NULL)')
+  db.exec('CREATE TABLE IF NOT EXISTS food_releases (event_id INTEGER PRIMARY KEY REFERENCES events_posts(id) ON DELETE CASCADE, released TEXT NOT NULL)')
+  db.exec('CREATE TABLE IF NOT EXISTS payment_programmes (payment_id INTEGER PRIMARY KEY REFERENCES payments(id) ON DELETE CASCADE, programme_id INTEGER NOT NULL, programme_title TEXT NOT NULL)')
   db.exec('CREATE TABLE IF NOT EXISTS directory_labels (field TEXT PRIMARY KEY, label TEXT NOT NULL)')
   const app = express()
   app.disable('x-powered-by')

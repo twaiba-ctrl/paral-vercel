@@ -319,6 +319,15 @@ test('food token limits, duplicate submissions, deadline, redemption and cascade
   await home.add('tokens', { eventId, count: 5 }, 400)
   await admin.add('tokens', { eventId, count: 1 }, 403)
   const pass = (await home.add('tokens', { eventId, count: 4 })).id
+  assert.ok((await home.state()).events.find(e=>e.id===eventId).released)
+  assert.equal((await home.state()).tokens[0].qrCode,null)
+  await home.set('tokens/'+pass+'/release',{},403)
+  await admin.set('tokens/'+pass+'/release',{})
+  const released=(await home.state()).tokens[0]
+  assert.match(released.qrCode,/^PJM1:/)
+  await admin.set('tokens/'+pass+'/release',{})
+  assert.equal((await home.state()).tokens[0].released,released.released)
+  assert.deepEqual((await other.state()).tokens,[])
   await home.set('members/'+adult.id,{age:4})
   assert.equal((await home.state()).tokens[0].eligibleMembers,1)
   assert.equal((await home.state()).homes[0].eligibleMembers,1)
@@ -433,4 +442,21 @@ test('home directory bulk creation rolls back duplicates and keeps custom fields
   assert.equal(state.settings.labels['home.ward'],'Division')
   assert.deepEqual(state.homes.map(h=>h.number).sort(),['0017','0018'])
   assert.ok(state.homes.every(h=>h.extra[field.id]==='Eastern'))
+})
+
+test('bulk members resolve home numbers atomically and preserve DOB; payments retain programme identity',async t=>{
+  const {admin,home}=await database(t)
+  const {id:homeId}=await admin.add('homes',house)
+  await home.login(family)
+  const person={homeNumber:house.number,name:'Member A',dob:'2001-01-30'}
+  await home.add('members/import',{rows:[person]},403)
+  await admin.add('members/import',{rows:[person,{...person,homeNumber:'missing'}]},400)
+  assert.equal((await admin.state()).members.length,0)
+  await admin.add('members/import',{rows:[person]})
+  assert.equal((await home.state()).members[0].dob,person.dob)
+  const {id:programmeId}=await admin.add('events',{kind:'event',title:'Flood relief',date:'2099-01-01',time:'18:30'})
+  await admin.add('payments',{homeId,kind:'donation',title:'Contribution',amount:11.25,programmeId})
+  const record=(await admin.state()).payments[0]
+  assert.equal(record.programme_id,programmeId)
+  assert.equal(record.programme_title,'Flood relief')
 })

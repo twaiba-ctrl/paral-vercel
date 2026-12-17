@@ -19,6 +19,8 @@ function resultsFor(data,admin,t){
     ...homes.map(h=>({key:'h'+h.id,title:h.name,note:[h.number,h.ward,h.phone].filter(Boolean).join(' · '),icon:House,dest:'directory',action:{type:'home',id:h.id}})),
     ...members.map(m=>({key:'m'+m.id,title:m.name,note:[homeById.get(m.homeId)?.name,m.phone].filter(Boolean).join(' · '),icon:UserRound,dest:'directory',action:{type:'home',id:m.homeId}})),
     ...events.map(e=>({key:'e'+e.id,title:e.title,note:e.kind==='event'?e.venue:t('Notice','അറിയിപ്പ്'),icon:e.kind==='event'?CalendarDays:Megaphone,dest:'events',action:{type:'event',id:e.id},notify:!admin,created:e.createdAt})),
+    ...events.filter(e=>!admin && e.food && e.released).map(e=>({key:'food-'+e.id+'-'+e.released,title:e.title,note:t('Food tokens released','ഭക്ഷണ ടോക്കൺ അനുവദിച്ചു'),icon:Ticket,dest:'tokens',action:{type:'token',id:e.id},notify:true,created:e.released})),
+    ...data.tokens.filter(k=>!admin && k.released).map(k=>({key:'qr-'+k.id,title:titles.get(k.eventId),note:t('Your QR pass is ready','നിങ്ങളുടെ QR പാസ് തയ്യാറായി'),icon:Ticket,dest:'tokens',action:{type:'token',id:k.eventId},notify:true,created:k.released})),
     ...payments.map(p=>({key:'p'+p.id+p.status,title:p.title,note:[homeById.get(p.homeId)?.number,t('Donations & dues','സംഭാവനകളും കുടിശ്ശികയും')].join(' · '),icon:HandCoins,dest:'donations',action:{type:'payment',id:p.id},notify:admin?p.status==='review':true,created:p.paidAt||p.createdAt})),
     ...data.tokens.map(k=>({key:'t'+k.id+k.redeemed,title:titles.get(k.eventId),note:[homeById.get(k.homeId)?.number,t('Food tokens','ഭക്ഷണ ടോക്കണുകൾ'),k.count].join(' · '),icon:Ticket,dest:'tokens',action:{type:'token',id:k.eventId},notify:admin||k.redeemed,created:k.createdAt}))
   ]

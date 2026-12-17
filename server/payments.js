@@ -33,6 +33,7 @@ export function paymentRoutes(app, db) {
     } else homeId = id(req.body.homeId)
 
     const result = transaction(db, () => {
+      const programme=req.body.programmeId?found(db.prepare("SELECT id,title FROM events_posts WHERE id=? AND kind='event'").get(id(req.body.programmeId))):null
       if (!all) found(db.prepare('SELECT 1 FROM homes WHERE id=?').get(homeId))
       const homes = all ? db.prepare('SELECT id FROM homes ORDER BY id').all() : [{ id: homeId }]
       check(homes.length, 'Add at least one home first.', 'ആദ്യം ഒരു വീടെങ്കിലും ചേർക്കുക.')
@@ -42,6 +43,7 @@ export function paymentRoutes(app, db) {
       let firstId
       for (const home of homes) {
         const created = insert.run({ ...values, homeId: home.id })
+        if(programme)db.prepare('INSERT INTO payment_programmes(payment_id,programme_id,programme_title) VALUES(?,?,?)').run(created.lastInsertRowid,programme.id,programme.title)
         firstId ??= created.lastInsertRowid
       }
       return { id: firstId, count: homes.length }

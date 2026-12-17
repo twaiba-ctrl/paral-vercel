@@ -136,6 +136,10 @@ CREATE FUNCTION member_age(dob text, fallback integer) RETURNS integer LANGUAGE 
 $$;
 CREATE TABLE revision(id integer PRIMARY KEY, value bigint NOT NULL);
 INSERT INTO revision VALUES(1,0);
+CREATE TABLE directory_labels(field text PRIMARY KEY,label text NOT NULL);
+CREATE TABLE qr_releases(token_id integer PRIMARY KEY REFERENCES food_tokens(id) ON DELETE CASCADE,released text NOT NULL);
+CREATE TABLE food_releases(event_id integer PRIMARY KEY REFERENCES events_posts(id) ON DELETE CASCADE,released text NOT NULL);
+CREATE TABLE payment_programmes(payment_id integer PRIMARY KEY REFERENCES payments(id) ON DELETE CASCADE,programme_id integer NOT NULL,programme_title text NOT NULL);
 CREATE FUNCTION mark_change() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN UPDATE masjid.revision SET value=value+1 WHERE id=1; RETURN NULL; END $$;
 DO $$ DECLARE tab text; BEGIN

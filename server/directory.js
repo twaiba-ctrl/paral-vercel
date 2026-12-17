@@ -208,13 +208,35 @@ export function directoryRoutes(app, db) {
     res.json({ ok: true })
   })
 
-  app.post('/api/members', (req, res) => {
-    protectFields(db,req,"member",null)
-    const data = memberValues(db, preserveHidden(db,'member',req.body))
-    homeAccess(db, req.user, data.homeId)
-    const result = db.prepare(`INSERT INTO members
+  function insertMember(user,body){
+    const data = memberValues(db, preserveHidden(db,'member',body))
+    homeAccess(db, user, data.homeId)
+    return db.prepare(`INSERT INTO members
       (homeId,name,age,dob,gender,relation,phone,blood,islamicEducation,education,occupation,marital,extra)
       VALUES ($homeId,$name,$age,$dob,$gender,$relation,$phone,$blood,$islamicEducation,$education,$occupation,$marital,$extra)`).run(data)
+  }
+  app.post('/api/members/import',admin,(req,res)=>{
+    const rows=req.body.rows
+    check(Array.isArray(rows) && rows.length>0 && rows.length<=200,'Import 1–200 members per file.','ഒരു ഫയലിൽ 1–200 അംഗങ്ങളെ ചേർക്കുക.')
+    transaction(db,()=>{
+      authenticated(db,req)
+      rows.forEach((row,index)=>{
+        try{
+          const number=loginName(object(row).homeNumber)
+          const home=db.prepare('SELECT id FROM homes WHERE numberKey=?').get(key(number))
+          check(home,'Unknown home number.','വീട്ടുനമ്പർ കണ്ടെത്തിയില്ല.')
+          insertMember(req.user,{...row,homeId:home.id})
+        }catch(error){
+          if(error.status){error.message='Row '+(index+2)+': '+error.message;error.ml='വരി '+(index+2)+': '+error.ml}
+          throw error
+        }
+      })
+    })
+    res.status(201).json({count:rows.length})
+  })
+  app.post('/api/members', (req,res)=>{
+    protectFields(db,req,'member',null)
+    const result=insertMember(req.user,req.body)
     res.status(201).json({ id: result.lastInsertRowid })
   })
 

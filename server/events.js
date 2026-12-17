@@ -93,6 +93,9 @@ async function saveEvent(db, req, res) {
       check(india(endAt)>starts(values),'End time must follow the start.','അവസാന സമയം പരിശോധിക്കുക.')
       db.prepare('UPDATE events_posts SET endAt=? WHERE id=?').run(endAt,saved)
     }
+    if(values.food && !old?.food){
+      db.prepare('INSERT INTO food_releases(event_id,released) VALUES(?,?) ON CONFLICT(event_id) DO UPDATE SET released=excluded.released').run(saved,new Date().toISOString())
+    }
     if (image) db.prepare('INSERT OR REPLACE INTO posters(eventId,image) VALUES (?,?)').run(saved, image)
     else if (!poster && old?.poster) db.prepare('DELETE FROM posters WHERE eventId=?').run(saved)
     return saved
@@ -136,6 +139,16 @@ export function eventRoutes(app, db) {
         .run(eventId, homeId, count, eligible,count,eligible, new Date(now).toISOString(),lastNumber,"PJM1:"+randomBytes(24).toString("hex")).lastInsertRowid
     })
     res.status(201).json({ id: created })
+  })
+  app.put('/api/tokens/:id/release',admin,(req,res)=>{
+    transaction(db,()=>{
+      authenticated(db,req)
+      const tokenId=id(req.params.id)
+      const event=found(db.prepare('SELECT e.endAt FROM events_posts e JOIN food_tokens t ON t.eventId=e.id WHERE t.id=?').get(tokenId))
+      check(india(event.endAt)>Date.now(),'This programme has ended.','പരിപാടി അവസാനിച്ചു.',409)
+      db.prepare('INSERT INTO qr_releases(token_id,released) VALUES(?,?) ON CONFLICT(token_id) DO NOTHING').run(tokenId,new Date().toISOString())
+    })
+    res.json({ok:true})
   })
   app.post('/api/tokens/scan',admin,(req,res)=>{
     const eventId=id(req.body.eventId)
