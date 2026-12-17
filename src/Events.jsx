@@ -417,10 +417,10 @@ function TrackingTable({ event }) {
               <td><span className={token.redeemed ? 'badge green' : 'badge gold'}>{token.redeemed ? redeemed : pending}</span></td>
               <td data-label={headers[6]}>{token.eligibleMembers ?? '—'}</td>
               <td><div className="row">
-                <button className="btn sm" disabled={!!busy || !!token.released} onClick={async()=>{
+                <button className="btn sm" disabled={!!busy} onClick={async()=>{
                   setBusy(token.id)
-                  try{await mutate('/tokens/'+token.id+'/release','PUT',{},t('QR released to household','വീട്ടിലേക്ക് QR അനുവദിച്ചു'))}finally{setBusy(null)}
-                }}>{token.released?t('QR released','QR അനുവദിച്ചു'):t('Release QR','QR അനുവദിക്കുക')}</button>
+                  try{await mutate('/tokens/'+token.id+'/release','PUT',{released:!token.released},token.released?t('QR release withdrawn','QR അനുമതി പിൻവലിച്ചു'):t('QR released to household','വീട്ടിലേക്ക് QR അനുവദിച്ചു'))}finally{setBusy(null)}
+                }}>{token.released?t('Withdraw QR','QR പിൻവലിക്കുക'):t('Release QR','QR അനുവദിക്കുക')}</button>
                 <button className={'btn sm' + (token.redeemed ? '' : ' primary')} disabled={!!busy}
                   onClick={() => toggle(token)}>
                   {token.redeemed ? <><Undo2 size={15} />{t('Undo', 'തിരിച്ചെടുക്കുക')}</>

@@ -146,7 +146,12 @@ export function eventRoutes(app, db) {
       const tokenId=id(req.params.id)
       const event=found(db.prepare('SELECT e.endAt FROM events_posts e JOIN food_tokens t ON t.eventId=e.id WHERE t.id=?').get(tokenId))
       check(india(event.endAt)>Date.now(),'This programme has ended.','പരിപാടി അവസാനിച്ചു.',409)
-      db.prepare('INSERT INTO qr_releases(token_id,released) VALUES(?,?) ON CONFLICT(token_id) DO NOTHING').run(tokenId,new Date().toISOString())
+      const release=oneOf(req.body.released === undefined ? true : req.body.released,[true,false])
+      if(release){
+        db.prepare('INSERT INTO qr_releases(token_id,released) VALUES(?,?) ON CONFLICT(token_id) DO NOTHING').run(tokenId,new Date().toISOString())
+      }else if(db.prepare('DELETE FROM qr_releases WHERE token_id=?').run(tokenId).changes){
+        db.prepare('UPDATE food_tokens SET qrCode=? WHERE id=?').run('PJM1:'+randomBytes(24).toString('hex'),tokenId)
+      }
     })
     res.json({ok:true})
   })
