@@ -45,7 +45,7 @@ export function columns(data, target, t) {
   return [
     ...standard[target].filter(key => visible(data, target, key)).map(key => ({
       key, target, id: target + '.' + key,
-      title: label(key, t, target),
+      title: data.settings.labels?.[target+'.'+key] || label(key, t, target),
       raw: row => row[key] ?? '',
       read(row) {
         const option = choices[key]?.find(([value]) => value === row[key])

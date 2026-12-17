@@ -1,4 +1,5 @@
 import {columns,directoryModel,standard,label as standardLabel,visible} from './directoryModel'
+import {parseHouseCSV} from './houseCSV'
 import {downloadCSV} from './ui'
 import { useEffect, useState } from 'react'
 import {
@@ -129,6 +130,8 @@ import {ageOn,indiaToday} from '../shared/age.js'
 
 function RecordForm({ target, record, homeId, onClose, onSaved }) {
   const { data, admin, t, mutate, toast } = useApp()
+  const label=(key,tr)=>data.settings.labels?.[target+'.'+({member:'name',mobile:'phone'}[key]||key)] || tr(...names[key])
+
   const home = target === 'home'
   const editing = !!record
   const fields = data.fields.filter(field => field.target === target)
@@ -321,6 +324,8 @@ function FieldList({ edit, remove }) {
 
 function Details({ row, keys, target }) {
   const { t, data } = useApp()
+  const label=(key,tr)=>data.settings.labels?.[target+'.'+({member:'name',mobile:'phone'}[key]||key)] || tr(...names[key])
+
   const details = [
     ...keys.filter(key=>visible(data,target,({member:"name",mobile:"phone"})[key]||key)).map(key => [label(key, t), valueFor(row, key, t)]),
     ...data.fields.filter(field => field.target === target).map(field => [field.label, extraValue(row, field, t)])
@@ -386,7 +391,38 @@ const pageSize = 15
 const emptyFilters = { search: '', key: 'ward', match: '', page: 0 }
 
 function Registry({ tab, filters, setFilters, edit, remove, view, open }) {
-  const { t, data } = useApp()
+  const { t, data, mutate, toast } = useApp()
+  const [uploading,setUploading]=useState(false)
+  const specs=columns(data,'home',t).map(col=>({...col,field:data.fields.find(f=>'extra.'+f.id===col.id)}))
+  specs.push({key:'password',id:'login.password',title:t('Family login password','കുടുംബ ലോഗിൻ പാസ്‌വേഡ്')})
+  const headers=specs.map(c=>specs.filter(v=>v.title===c.title).length>1 ? c.title+' ['+c.id+']' : c.title)
+  async function upload(event){
+    const file=event.target.files[0]
+    event.target.value=''
+    if(!file)return
+    setUploading(true)
+    try{
+      if(file.size>2000000)throw Error(t('Choose a CSV under 2 MB.','2 MB ൽ താഴെയുള്ള CSV തിരഞ്ഞെടുക്കുക.'))
+      const [head,...records]=parseHouseCSV(await file.text())
+      const indices=headers.map(h=>head?.indexOf(/^\s*[=+@\-\t\r]/.test(h)?"'"+h:h))
+      if(head?.length!==headers.length || indices.includes(-1))throw Error(t('Download the current template and keep its headers.','പുതിയ മാതൃകയിലെ തലക്കെട്ടുകൾ ഉപയോഗിക്കുക.'))
+      const rows=records.map((record,index)=>{
+        if(record.length!==headers.length)throw Error(t('Wrong column count in row ','കോളങ്ങളുടെ എണ്ണം തെറ്റായ വരി ')+(index+2))
+        const row={extra:{}}
+        specs.forEach(({key,field},i)=>{
+          const value=record[indices[i]]
+          if(key)row[key]=value
+          else if(field.type==='checkbox'){
+            const normalized=value.trim().toLowerCase()
+            if(!['','true','false','yes','no','1','0','അതെ','ഇല്ല'].includes(normalized))throw Error(t('Use Yes or No in row ','അതെ അല്ലെങ്കിൽ ഇല്ല എന്ന് നൽകേണ്ട വരി ')+(index+2))
+            row.extra[field.id]=['true','yes','1','അതെ'].includes(normalized)
+          }else row.extra[field.id]=value
+        })
+        return row
+      })
+      await mutate('/homes/import','POST',{rows},t('Households imported','വീടുകൾ ചേർത്തു'))
+    }catch(error){toast(error.message,'error')}finally{setUploading(false)}
+  }
   const model=directoryModel(data,t)
   const {selected,values,results}=model.filter(filters)
   const [report,setReport]=useState(0)
@@ -396,13 +432,16 @@ function Registry({ tab, filters, setFilters, edit, remove, view, open }) {
     <div className="toolbar"><input type="search" aria-label={t('Search homes and members','വീടുകളും അംഗങ്ങളും തിരയുക')} placeholder={t('Search homes and members','വീടുകളും അംഗങ്ങളും തിരയുക')} value={filters.search} onChange={e=>change({search:e.target.value})}/><button className="btn primary" onClick={()=>edit('home')}>{t('Add home','വീട് ചേർക്കുക')}</button></div>
     <div className="form-grid"><select aria-label={t('Filter field','ഫിൽറ്റർ')} value={selected.id} onChange={e=>change({key:e.target.value,match:''})}>{model.filterOptions.map(c=><option key={c.id+c.target} value={c.id}>{c.target==='home'?t('Home','വീട്'):t('Member','അംഗം')} · {c.title}</option>)}</select>
     <select aria-label={t('Filter value','മൂല്യം')} value={filters.match} onChange={e=>change({match:e.target.value,key:selected.id})}><option value="">{t('All','എല്ലാം')}</option>{Array.from(values,([k,v])=><option value={k} key={k}>{v}</option>)}</select></div>
+    <div className="toolbar"><button className="btn" onClick={()=>downloadCSV('Households template',headers,[])}>{t('Download household CSV template','വീടുകളുടെ CSV മാതൃക ഡൗൺലോഡ്')}</button>
+    <label>{t('Upload households (CSV)','വീടുകൾ അപ്‌ലോഡ് ചെയ്യുക (CSV)')}<input type="file" accept=".csv,text/csv" disabled={uploading} onChange={upload}/></label></div>
     <div className="directory-cards">{results.map(({home,people,matchingMembers})=><button className="house-box" onClick={()=>open(home.id)} key={home.id}><House/><strong>{home.number}</strong><h3>{visible(data,'home','name')&&home.name}</h3><small>{people.length} {t('members','അംഗങ്ങൾ')} · {t('Aged 5+','പ്രായം 5+')} · {home.eligibleMembers} {visible(data,'home','ward')&&home.ward}</small>{filters.search&&<p>{matchingMembers.map(m=>m.name).join(', ')}</p>}</button>)}</div>
     {!results.length&&<p>{t('No matching homes','വീടുകൾ കണ്ടെത്തിയില്ല')}</p>}
-    <div className="toolbar"><select style={{width:'auto'}} aria-label={t('Report','റിപ്പോർട്ട്')} value={report} onChange={e=>setReport(Number(e.target.value))}><option value="0">{t('Households','വീടുകൾ')}</option><option value="1">{t('Family members','കുടുംബാംഗങ്ങൾ')}</option></select><button className="btn" onClick={()=>downloadCSV(current.name+' template',current.template,[])}>{t('Download CSV template','CSV മാതൃക ഡൗൺലോഡ്')}</button><ExportButtons {...current}/></div></div>
+    <div className="toolbar"><select style={{width:'auto'}} aria-label={t('Report','റിപ്പോർട്ട്')} value={report} onChange={e=>setReport(Number(e.target.value))}><option value="0">{t('Households','വീടുകൾ')}</option><option value="1">{t('Family members','കുടുംബാംഗങ്ങൾ')}</option></select>{report===1 && <button className="btn" onClick={()=>downloadCSV(current.name+' template',current.template,[])}>{t('Download CSV template','CSV മാതൃക ഡൗൺലോഡ്')}</button>}<ExportButtons {...current}/></div></div>
 }
 function Builtins(){
  const {data,t,mutate}=useApp()
- return <details className="card"><summary>{t('Standard fields','നിലവിലുള്ള ഫീൽഡുകൾ')}</summary>{Object.entries(standard).map(([target,keys])=><section key={target}><h3>{target==='home'?t('Home','വീട്'):t('Members','അംഗങ്ങൾ')}</h3>{keys.filter(k=>k!=='number').map(key=><div key={key} className="toolbar"><span>{standardLabel(key,t,target)}</span><button className="btn sm" onClick={()=>mutate('/fields/builtin','PUT',{target,key,removed:visible(data,target,key)},t('Fields updated','ഫീൽഡുകൾ പുതുക്കി'))}>{visible(data,target,key)?t('Remove','നീക്കുക'):t('Restore','തിരികെ ചേർക്കുക')}</button></div>)}</section>)}</details>
+ return <details className="card"><summary>{t('Standard fields','നിലവിലുള്ള ഫീൽഡുകൾ')}</summary>{Object.entries(standard).map(([target,keys])=><section key={target}><h3>{target==='home'?t('Home','വീട്'):t('Members','അംഗങ്ങൾ')}</h3>{keys.map(key=><div key={key} className="toolbar"><span>{data.settings.labels?.[target+'.'+key] || standardLabel(key,t,target)}</span>
+ <button className="btn sm" onClick={()=>{const label=window.prompt(t('Field name','ഫീൽഡിന്റെ പേര്'),data.settings.labels?.[target+'.'+key] || standardLabel(key,t,target));if(label?.trim())mutate('/fields/builtin','PUT',{target,key,label:label.trim()},t('Field saved','ഫീൽഡ് സേവ് ചെയ്തു'))}}>{t('Edit','തിരുത്തുക')}</button>{key!=='number' && <button className="btn sm" onClick={()=>mutate('/fields/builtin','PUT',{target,key,removed:visible(data,target,key)},t('Fields updated','ഫീൽഡുകൾ പുതുക്കി'))}>{visible(data,target,key)?t('Remove','നീക്കുക'):t('Restore','തിരികെ ചേർക്കുക')}</button>}</div>)}</section>)}</details>
 }
 function DeleteRecord({ target, record, onClose, done }) {
   const { t, mutate } = useApp()

@@ -91,8 +91,25 @@ function fields(db, body, old) {
     if (old) {
       const table = target === 'home' ? 'homes' : 'members'
       const used = db.prepare(`SELECT DISTINCT json_extract(extra,?) AS value FROM ${table}`).all(`$."${old.id}"`)
-      check(used.every(row => !row.value || options.includes(row.value)),
+      const previous = JSON.parse(old.options)
+      const replacements = new Map()
+      if (previous.length === options.length) {
+        previous.forEach((option,i)=>{
+          if (!options.includes(option) && !previous.includes(options[i])) replacements.set(option,options[i])
+        })
+      }
+      check(used.every(row => !row.value || options.includes(row.value) || replacements.has(row.value)),
         'An option in use cannot be removed or renamed.', 'ഉപയോഗത്തിലുള്ള ഓപ്ഷൻ നീക്കാനോ പേര് മാറ്റാനോ കഴിയില്ല.', 409)
+      if (replacements.size) {
+        const update=db.prepare('UPDATE '+table+' SET extra=? WHERE id=?')
+        for(const row of db.prepare('SELECT id,extra FROM '+table).all()){
+          const extra=JSON.parse(row.extra)
+          if(replacements.has(extra[old.id])){
+            extra[old.id]=replacements.get(extra[old.id])
+            update.run(JSON.stringify(extra),row.id)
+          }
+        }
+      }
     }
   }
   return { target, type, label, options: JSON.stringify(options) }
@@ -120,20 +137,42 @@ function preserveHidden(db,target,body,old) {
   }
   return body
 }
-export function directoryRoutes(app, db) {
-  app.post('/api/homes', admin, async (req, res) => {
-    const number = loginName(req.body.number)
-    const username = loginName(req.body.username || number)
-    const passwordHash = await hashPassword(password(req.body.password))
-    const newId = transaction(db, () => {
-      authenticated(db, req)
+function insertHome(db,body,passwordHash) {
+    const number=loginName(body.number)
+    const username=loginName(body.username || number)
       freeName(db, number)
       freeName(db, username)
-      const data = homeValues(db, preserveHidden(db,'home',req.body))
+      const data = homeValues(db, preserveHidden(db,'home',body))
       return db.prepare(`INSERT INTO homes
         (number,numberKey,name,address,ward,phone,financial,zakat,extra,username,usernameKey,passwordHash)
         VALUES ($number,$numberKey,$name,$address,$ward,$phone,$financial,$zakat,$extra,$username,$usernameKey,$passwordHash)`)
         .run({ ...data, number, numberKey: key(number), username, usernameKey: key(username), passwordHash }).lastInsertRowid
+}
+
+export function directoryRoutes(app, db) {
+  app.post('/api/homes/import',admin,async (req,res)=>{
+    const rows=req.body.rows
+    check(Array.isArray(rows) && rows.length>0 && rows.length<=200,'Import 1–200 households per file.','ഒരു ഫയലിൽ 1–200 വീടുകൾ ചേർക്കുക.')
+    const hashes=[]
+    for(const row of rows) hashes.push(await hashPassword(password(object(row).password)))
+    transaction(db,()=>{
+      authenticated(db,req)
+      rows.forEach((row,i)=>{
+        try { insertHome(db,row,hashes[i]) }
+        catch(error) {
+          if(error.status){error.message='Row '+(i+2)+': '+error.message;error.ml='വരി '+(i+2)+': '+error.ml}
+          throw error
+        }
+      })
+    })
+    res.status(201).json({count:rows.length})
+  })
+
+  app.post('/api/homes', admin, async (req, res) => {
+    const hash = await hashPassword(password(req.body.password))
+    const newId = transaction(db, () => {
+      authenticated(db, req)
+      return insertHome(db,req.body,hash)
     })
     res.status(201).json({ id: newId })
   })
@@ -209,6 +248,11 @@ export function directoryRoutes(app, db) {
   app.put('/api/fields/builtin',admin,(req,res)=>{
     const {target,key,removed}=req.body
     const keys={home:['name','ward','address','phone','financial','zakat'],member:['name','age','gender','phone','marital','blood','occupation','relation','education','islamicEducation']}
+    if(req.body.label!==undefined){
+      check(keys[target]?.includes(key) || (target==='home' && key==='number'))
+      db.prepare('INSERT INTO directory_labels(field,label) VALUES(?,?) ON CONFLICT(field) DO UPDATE SET label=excluded.label').run(target+'.'+key,text(req.body.label,150,1))
+      return res.json({ok:true})
+    }
     check(keys[target]?.includes(key) && typeof removed==='boolean')
     const hidden=new Set(JSON.parse(db.prepare('SELECT removedFields FROM settings WHERE id=1').get().removedFields))
     if(removed)hidden.add(target+'.'+key)
@@ -223,10 +267,12 @@ export function directoryRoutes(app, db) {
   })
   app.put('/api/fields/:id', admin, (req, res) => {
     const fieldId = id(req.params.id)
-    const old = found(db.prepare('SELECT * FROM custom_fields WHERE id=?').get(fieldId))
-    const { label, options } = fields(db, { ...old, options: JSON.parse(old.options), ...req.body }, old)
-    db.prepare('UPDATE custom_fields SET label=$label,options=$options WHERE id=$fieldId')
-      .run({ label, options, fieldId })
+    transaction(db,()=>{
+      const old = found(db.prepare('SELECT * FROM custom_fields WHERE id=?').get(fieldId))
+      const { label, options } = fields(db, { ...old, options: JSON.parse(old.options), ...req.body }, old)
+      db.prepare('UPDATE custom_fields SET label=$label,options=$options,adminOnly=$restricted WHERE id=$fieldId')
+        .run({ label, options, fieldId, restricted:Number(paymentField(old)) })
+    })
     res.json({ ok: true })
   })
 

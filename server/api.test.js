@@ -419,3 +419,18 @@ test('private import preserves two households, original logins, dues and pass ID
   assert.equal(attempts.filter(response=>response.error).length,1)
   assert.ok((await admin.add('homes',{...house,number:'H-303'})).id>retired)
 })
+
+test('home directory bulk creation rolls back duplicates and keeps custom fields and renamed labels',async t=>{
+  const {admin}=await database(t)
+  const field=await admin.add('fields',{target:'home',label:'Area',type:'select',options:['East','West']})
+  await admin.set('fields/builtin',{target:'home',key:'ward',label:'Division'})
+  const rows=['0017','0018'].map(number=>({...house,number,extra:{[field.id]:'East'}}))
+  await admin.add('homes/import',{rows:[rows[0],rows[0]]},409)
+  assert.equal((await admin.state()).homes.length,0)
+  await admin.add('homes/import',{rows})
+  await admin.set('fields/'+field.id,{options:['Eastern','West']})
+  const state=await admin.state()
+  assert.equal(state.settings.labels['home.ward'],'Division')
+  assert.deepEqual(state.homes.map(h=>h.number).sort(),['0017','0018'])
+  assert.ok(state.homes.every(h=>h.extra[field.id]==='Eastern'))
+})

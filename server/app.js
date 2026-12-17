@@ -30,6 +30,7 @@ function state(db, user) {
   const events = db.prepare('SELECT * FROM events_posts ORDER BY id DESC').all()
   const fields = db.prepare('SELECT * FROM custom_fields ORDER BY id').all()
   const settings = db.prepare('SELECT removedFields,upiId,donationNote FROM settings WHERE id=1').get()
+  settings.labels=Object.fromEntries(db.prepare('SELECT field,label FROM directory_labels').all().map(row=>[row.field,row.label]))
   settings.removedFields=JSON.parse(settings.removedFields)
   if(!home) settings.masjid=db.prepare('SELECT masjidName,registrationNumber,officeAddress,officePhone,officeEmail FROM settings WHERE id=1').get()
   for (const entry of [...homes, ...members]) entry.extra = JSON.parse(entry.extra)
@@ -132,6 +133,7 @@ function errorHandler(error, req, res, next) {
 
 export async function createApp(directory = process.env.DATA_DIR || resolve(root, 'data'), distPath=resolve(root,'dist'), databaseUrl, serverless=false) {
   const db = databaseUrl ? (await import('../cloud/postgres.js')).openPostgres(databaseUrl) : await openDatabase(directory)
+  db.exec('CREATE TABLE IF NOT EXISTS directory_labels (field TEXT PRIMARY KEY, label TEXT NOT NULL)')
   const app = express()
   app.disable('x-powered-by')
   app.use((req, res, next) => {
