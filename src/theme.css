@@ -47,3 +47,12 @@
  html[data-theme="dark"] :is(.metric.jade,.metric.amber) {background:linear-gradient(135deg,#28523e,#164935);color:#fff}
  html[data-theme="dark"] .metric.amber {background:linear-gradient(135deg,#754d2d,#664023)}
 }
+
+@media screen {
+  html[data-theme="dark"] .rail-btn:is(:hover,:focus-visible)::after {
+    background:#20382e;
+    color:#f1faf5;
+    border:1px solid #668774;
+    box-shadow:0 4px 12px #0005;
+  }
+}
