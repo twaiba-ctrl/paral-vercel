@@ -1,5 +1,12 @@
+export function purgeExpiredPasses(db) {
+  db.exec(`DELETE FROM food_tokens WHERE eventId IN (
+    SELECT id FROM events_posts WHERE kind='event' AND endAt<>'' AND endAt<=strftime('%Y-%m-%dT%H:%M','now','+330 minutes')
+  )`)
+}
+
 // Preserve the original request and award additional places within the programme limit.
 export function refreshTokenCounts(db) {
+  purgeExpiredPasses(db)
   db.exec(`WITH households AS MATERIALIZED (
     SELECT homeId,count(*) AS eligible FROM members WHERE member_age(dob,age)>=5 GROUP BY homeId
   ), updated AS MATERIALIZED (

@@ -75,7 +75,8 @@ export function directoryModel(data, t) {
   const members = columns(data, 'member', t)
   const families = new Map(data.homes.map(h => [h.id, { home: h, people: [] }]))
   for (const person of data.members) families.get(person.homeId)?.people.push(person)
-  const entries = [...families.values()]
+  const byNumber = new Intl.Collator('en', {numeric:true,sensitivity:'base',ignorePunctuation:true})
+  const entries = [...families.values()].sort((a,b)=>byNumber.compare(a.home.number,b.home.number) || a.home.id-b.home.id)
   const filterOptions = [
     ...homes, ...members,
     { title: label('count', t), target: 'home', id: 'count', raw: h => families.get(h.id).people.length,

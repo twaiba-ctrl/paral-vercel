@@ -1,3 +1,4 @@
+import {purgeExpiredPasses} from './token-counts.js'
 import * as webpush from 'web-push'
 import {access,check} from './validation.js'
 const day=()=>new Date(Date.now()+19800000).toISOString().slice(0,10)
@@ -18,7 +19,8 @@ export function reminderRoutes(app,db,serverless=false){
  })
  let busy=false,closed=false
  async function send(){if(busy||closed)return;busy=true
- try{const today=day()
+ try{purgeExpiredPasses(db)
+ const today=day()
  for(const r of db.prepare(`SELECT d.id,d.subscription,d.lang,e.id AS event,e.title,e.time,e.venue FROM push_devices d JOIN events_posts e ON e.kind='event' AND e.date=? AND e.endAt>strftime('%Y-%m-%dT%H:%M','now','+330 minutes') WHERE NOT EXISTS(SELECT 1 FROM push_sent s WHERE s.device=d.id AND s.event=e.id AND s.date=?)`).all(today,today)){
  if(closed)break
  try{await webpush.sendNotification(JSON.parse(r.subscription),JSON.stringify({title:r.lang==='ml'?'ഇന്നത്തെ പരിപാടി':'Programme today',body:[r.title,r.time+' IST',r.venue].filter(Boolean).join(' · '),tag:'programme-'+r.event+'-'+today}),{TTL:3600,timeout:10000,vapidDetails:{subject:'https://example.org/mahallu',...keys}})

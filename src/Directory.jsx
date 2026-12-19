@@ -480,7 +480,15 @@ function Registry({ tab, filters, setFilters, edit, remove, view, open }) {
         {preview.rows.length>25 && <div className="toolbar"><button className="btn sm" disabled={!previewPage} onClick={()=>setPreviewPage(n=>n-1)}>{t('Previous','മുമ്പത്തെ')}</button>
           <span>{previewPage+1} / {Math.ceil(preview.rows.length/25)}</span><button className="btn sm" disabled={(previewPage+1)*25>=preview.rows.length} onClick={()=>setPreviewPage(n=>n+1)}>{t('Next','അടുത്തത്')}</button></div>}
       </div></Sheet>}
-    <div className="directory-cards">{results.map(({home,people,matchingMembers})=><button className="house-box" onClick={()=>open(home.id)} key={home.id}><House/><strong>{home.number}</strong><h3>{visible(data,'home','name')&&home.name}</h3><small>{people.length} {t('members','അംഗങ്ങൾ')} · {t('Aged 5+','പ്രായം 5+')} · {home.eligibleMembers} {visible(data,'home','ward')&&home.ward}</small>{filters.search&&<p>{matchingMembers.map(m=>m.name).join(', ')}</p>}</button>)}</div>
+    <div className="house-list">{results.map(({home,people,matchingMembers})=>
+      <button className="house-list-row" onClick={()=>open(home.id)} key={home.id}>
+        <House size={20} aria-hidden/><strong>{home.number}</strong>
+        <span className="house-list-name">{visible(data,'home','name')&&home.name}</span>
+        <small>{people.length} {t('members','അംഗങ്ങൾ')} · {t('Aged 5+','പ്രായം 5+')} · {home.eligibleMembers}</small>
+        <small>{visible(data,'home','ward')&&home.ward && t('Ward','വാർഡ്')+' '+home.ward}</small>
+        <ChevronRight size={16} aria-hidden/>
+        {filters.search && matchingMembers.length>0 && <small className="house-list-match">{matchingMembers.map(m=>m.name).join(', ')}</small>}
+      </button>)}</div>
     {!results.length&&<p>{t('No matching homes','വീടുകൾ കണ്ടെത്തിയില്ല')}</p>}
     <div className="toolbar"><ExportButtons {...current}/></div></div>
 }

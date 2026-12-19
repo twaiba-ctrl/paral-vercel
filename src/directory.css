@@ -224,3 +224,18 @@
 .dir-field-actions { flex:none; }
 @media(max-width:800px){.dir-field-groups { grid-template-columns:minmax(0,1fr); }}
 @media(max-width:480px){.dir-csv-actions .btn { width:100%; justify-content:center; }}
+
+.house-list {display:grid; border:1px solid var(--line); border-radius:16px; overflow:hidden}
+.house-list:empty {display:none}
+.house-list-row {display:grid;grid-template-columns:24px minmax(65px,.7fr) minmax(0,2fr) minmax(0,1.5fr) minmax(0,.8fr) 16px;align-items:center;gap:12px;padding:14px 16px;text-align:left;color:var(--ink)}
+.house-list-row+.house-list-row {border-top:1px solid var(--line)}
+.house-list-row:hover,.house-list-row:focus-visible {background:var(--soft)}
+.house-list-row>svg {color:var(--green)}
+.house-list-row span,.house-list-row strong,.house-list-row small {overflow-wrap:anywhere}
+.house-list-row small {color:var(--muted)}
+.house-list-match {grid-column:2/-1}
+@media(max-width:640px){
+ .house-list-row {grid-template-columns:20px minmax(0,1fr) auto;gap:5px 10px}
+ .house-list-name,.house-list-row small {grid-column:2/-1}
+ .house-list-row>svg:last-of-type {grid-column:3;grid-row:1}
+}
