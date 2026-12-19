@@ -20,7 +20,7 @@ function state(db, user) {
   const home = user.role === 'home'
   const scope = home ? [user.id] : []
   const homes = db.prepare(`SELECT id,number,name,address,ward,phone,financial,zakat,extra,username,
-    (SELECT count(*) FROM members WHERE members.homeId=homes.id AND member_age(dob,age)>=5) AS eligibleMembers
+    (SELECT count(*) FROM members WHERE members.homeId=homes.id) AS eligibleMembers
     FROM homes ${home ? 'WHERE id=?' : ''} ORDER BY id DESC`).all(...scope)
   const withinHome = home ? 'WHERE homeId=?' : ''
   const members = db.prepare(`SELECT * FROM members ${withinHome} ORDER BY id`).all(...scope)

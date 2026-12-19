@@ -129,9 +129,9 @@ export function eventRoutes(app, db) {
         'Token applications are closed.', 'ടോക്കൺ അപേക്ഷകൾ അവസാനിച്ചു.', 409)
       check(!db.prepare('SELECT 1 FROM food_tokens WHERE homeId=? AND eventId=?').get(homeId, eventId),
         'Your home already has a pass for this event.', 'ഈ പരിപാടിക്കുള്ള പാസ് നിങ്ങളുടെ വീടിന് ലഭിച്ചിട്ടുണ്ട്.', 409)
-      const eligible = db.prepare('SELECT count(*) AS n FROM members WHERE homeId=? AND member_age(dob,age)>=5').get(homeId).n
+      const eligible = db.prepare('SELECT count(*) AS n FROM members WHERE homeId=?').get(homeId).n
       const max = event.per === 'home' ? Math.min(event.limit,eligible) : event.limit * eligible
-      check(max > 0, 'A member with a recorded age of five or older is required.', 'അഞ്ച് വയസ്സോ അതിലധികമോ പ്രായമുള്ള അംഗം വേണം.')
+      check(max > 0, 'Register a family member before applying.', 'ആദ്യം ഒരു കുടുംബാംഗത്തെ ചേർക്കുക.')
       check(Number.isSafeInteger(count) && count > 0 && count <= max,
         `Request 1 to ${max} tokens.`, `1 മുതൽ ${max} വരെ ടോക്കണുകൾക്ക് അപേക്ഷിക്കുക.`)
       const {lastNumber}=db.prepare('UPDATE events_posts SET lastNumber=lastNumber+1 WHERE id=? RETURNING lastNumber').get(eventId)

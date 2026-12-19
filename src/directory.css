@@ -239,3 +239,9 @@
  .house-list-name,.house-list-row small {grid-column:2/-1}
  .house-list-row>svg:last-of-type {grid-column:3;grid-row:1}
 }
+
+.member-list-row {display:flex;align-items:center;gap:12px;padding:10px 14px}
+.member-list-row+.member-list-row {border-top:1px solid var(--line)}
+.member-list-row .dir-member {flex:1;min-width:0;text-align:left}
+.member-list-row .dir-item-text {overflow-wrap:anywhere}
+.member-list-row .dir-ops {flex:none;margin-left:auto}

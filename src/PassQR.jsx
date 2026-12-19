@@ -22,7 +22,7 @@ async function downloadPdf(event,records,homes,t){
    ctx.fillText(passId(token)+'   ·   × '+token.count,352,212,520)
    ctx.font='36px Manjari';ctx.fillText(home.number,352,276,520);ctx.fillText(home.name||'',352,333,520)
    ctx.font='27px Manjari';ctx.fillText(event.date+'   '+event.time+' IST',352,394,520)
-   ctx.fillText(t('Members aged 5+','അഞ്ച് വയസ്സും അതിൽ കൂടുതലുമുള്ള അംഗങ്ങൾ')+' · '+(token.eligibleMembers??'—'),352,448,520)
+   ctx.fillText(t('Registered members','രജിസ്റ്റർ ചെയ്ത അംഗങ്ങൾ')+' · '+(token.eligibleMembers??'—'),352,448,520)
    const image=await pdf.embedJpg(await (await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.97))).arrayBuffer())
    page.drawImage(image,{x:margin+index%2*cellW,y:height-margin-(Math.floor(index%10/2)+1)*cellH,width:cellW,height:cellH})
  }

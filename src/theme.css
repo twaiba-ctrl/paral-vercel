@@ -33,3 +33,17 @@
 @media screen and (max-width:800px) {
   [data-theme="dark"] .rail {background:#172920}
 }
+
+@media screen {
+ html[data-theme="dark"] .overview .card.overview-hero {background:#192b24;color:#edf6f2}
+ html[data-theme="dark"] .overview .overview-hero::after {background:linear-gradient(90deg,#192b24,transparent 85%),url(/masjid.webp) center/cover;opacity:.4}
+ html[data-theme="dark"] .overview .shortcuts button:nth-child(n),
+ html[data-theme="dark"] :is(.chat-day,.chat-bubble,.payment-tabs button.chosen,.ev-food-config,.ev-metrics div,.ev-search input,.ev-picker select,.dir-form input[readonly],.payment-tabs small,.mini-calendar,.dash-icon,.shortcuts button:hover,.dir-ops .icon-btn,.ev-pass,.receipt) {background:var(--soft);color:var(--ink);border-color:var(--line)}
+ html[data-theme="dark"] .overview .shortcuts button svg,
+ html[data-theme="dark"] :is(.mahallu-name,.mini-calendar,.dash-icon,.dash-icon.gold) {color:#91e2c2}
+ html[data-theme="dark"] :is(.messenger,.chat-log,.chat-bubble.mine,.due-info,.instructions) {background:#182c24;color:var(--ink)}
+ html[data-theme="dark"] .chat-bubble.mine {background:#284c3e}
+ html[data-theme="dark"] :is(.chat-bubble small,.receipt small,.instructions p,.hero-inner p) {color:var(--muted)}
+ html[data-theme="dark"] :is(.metric.jade,.metric.amber) {background:linear-gradient(135deg,#28523e,#164935);color:#fff}
+ html[data-theme="dark"] .metric.amber {background:linear-gradient(135deg,#754d2d,#664023)}
+}

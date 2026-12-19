@@ -370,8 +370,8 @@ function Family({ home, back, edit, remove, view }) {
           {add}
         </div>}
       </div>
-      {members.length > 0 ? <div className="directory-cards">
-        {members.map(m => <div className="house-box" key={m.id}>
+      {members.length > 0 ? <div className="house-list member-list">
+        {members.map(m => <div className="member-list-row" key={m.id}>
           <button className="dir-member" onClick={() => view(m.id)}>
             <span className="dir-avatar"><UserRound size={18}/></span>
             <span className="dir-item-text">
@@ -379,7 +379,7 @@ function Family({ home, back, edit, remove, view }) {
               <span className="small muted">{[m.relation, m.age !== '' && m.age != null ? t('Age ', 'വയസ്സ് ') + m.age : '', valueFor(m, 'gender', t), m.phone].filter(Boolean).join(' · ')}</span>
             </span>
           </button>
-          <Details target="member" row={m} keys={memberKeys.slice(1)}/><EditButtons edit={() => edit('member', m)} remove={() => remove('member', m)} name={m.name||'#'+m.id}/>
+          <EditButtons edit={() => edit('member', m)} remove={() => remove('member', m)} name={m.name||'#'+m.id}/>
         </div>)}
       </div> : <Empty icon={UsersRound} title={t('No family members yet', 'കുടുംബാംഗങ്ങളെ ചേർത്തിട്ടില്ല')}
           description={t('Register the people who live in this home.', 'ഈ വീട്ടിൽ താമസിക്കുന്നവരെ ചേർക്കുക.')} action={add}/>}
@@ -484,7 +484,7 @@ function Registry({ tab, filters, setFilters, edit, remove, view, open }) {
       <button className="house-list-row" onClick={()=>open(home.id)} key={home.id}>
         <House size={20} aria-hidden/><strong>{home.number}</strong>
         <span className="house-list-name">{visible(data,'home','name')&&home.name}</span>
-        <small>{people.length} {t('members','അംഗങ്ങൾ')} · {t('Aged 5+','പ്രായം 5+')} · {home.eligibleMembers}</small>
+        <small>{people.length} {t('members','അംഗങ്ങൾ')}</small>
         <small>{visible(data,'home','ward')&&home.ward && t('Ward','വാർഡ്')+' '+home.ward}</small>
         <ChevronRight size={16} aria-hidden/>
         {filters.search && matchingMembers.length>0 && <small className="house-list-match">{matchingMembers.map(m=>m.name).join(', ')}</small>}

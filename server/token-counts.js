@@ -8,7 +8,7 @@ export function purgeExpiredPasses(db) {
 export function refreshTokenCounts(db) {
   purgeExpiredPasses(db)
   db.exec(`WITH households AS MATERIALIZED (
-    SELECT homeId,count(*) AS eligible FROM members WHERE member_age(dob,age)>=5 GROUP BY homeId
+    SELECT homeId,count(*) AS eligible FROM members GROUP BY homeId
   ), updated AS MATERIALIZED (
     SELECT t.id,coalesce(h.eligible,0) AS eligible,
       t.initialCount + min(max(0,coalesce(h.eligible,0)-t.initialEligible) *

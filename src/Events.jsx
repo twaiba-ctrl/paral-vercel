@@ -336,7 +336,7 @@ export function Events() {
 }
 
 const total = tokens => tokens.reduce((sum, token) => sum + token.count, 0)
-const eligibleLabel = t => t('Members aged 5+', 'അഞ്ച് വയസ്സും അതിൽ കൂടുതലുമുള്ള അംഗങ്ങൾ')
+const eligibleLabel = t => t('Registered members', 'രജിസ്റ്റർ ചെയ്ത അംഗങ്ങൾ')
 
 function TrackingTable({ event }) {
   const { data, t, lang, mutate } = useApp()
@@ -576,7 +576,7 @@ function Apply({ event }) {
     <p>{eligibleLabel(t)} · <strong>{eligible}</strong></p>
     {!isOpen(event) ? <p>{t('Applications are closed.', 'അപേക്ഷാ സമയം അവസാനിച്ചു.')}</p>
       : !limit ? <>
-        <p>{t('Your family needs a member with a recorded age of 5 or older to apply.', 'അപേക്ഷിക്കാൻ അഞ്ചോ അതിലധികമോ വയസ്സ് രേഖപ്പെടുത്തിയ ഒരു കുടുംബാംഗം വേണം.')}</p>
+        <p>{t('Register a family member before applying.', 'ആദ്യം ഒരു കുടുംബാംഗത്തെ ചേർക്കുക.')}</p>
         <button className="btn primary" onClick={() => go('directory')}>
           {t('View family details', 'കുടുംബ വിവരങ്ങൾ കാണുക')}
         </button>
