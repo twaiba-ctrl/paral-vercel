@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react'
 import {LayoutGrid,House,UsersRound,CalendarDays,Ticket,HandCoins,Settings,LogOut,Bell,Search,ChevronRight,UserRound, Megaphone,ArrowLeft} from 'lucide-react'
-import {useApp,Logo,Language,Sheet,Empty,formatDate} from './ui'
+import {useApp,Logo,ThemeSwitch,Language,Sheet,Empty,formatDate} from './ui'
 import Messenger from './Messenger'
 import {MessageCircle} from 'lucide-react'
 import Directory from './Directory'
@@ -99,7 +99,7 @@ export default function Portal(){
     <main className="portal-main">
       <div className="mobile-brand">
         <button onClick={()=>go('dashboard')}><Logo/>PARAL JUMA MASJID</button>
-        <Language compact/>
+        <ThemeSwitch/><Language compact/>
       </div>
       <div className="portal-head">
         <div className="page-heading">
@@ -113,7 +113,7 @@ export default function Portal(){
         </div>
         <div className="head-actions">
           <button className="global-search" aria-label={searchTitle} onClick={search}><Search size={18}/><span>{t('Search anything…','തിരയുക…')}</span><kbd>Ctrl K</kbd></button>
-          <Language/>
+          <ThemeSwitch/><Language/>
           <button className="bell" aria-label={bellTitle} onClick={handleBell}><Bell/>{!!marker&&seen!==marker&&<i/>}</button>
           <button className="user-avatar" aria-label={t('Profile settings','പ്രൊഫൈൽ ക്രമീകരണങ്ങൾ')} onClick={()=>go('settings')}><UserRound/></button>
         </div>

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { X, Download, Printer, Trash2, Inbox, Languages, Eye, EyeOff } from 'lucide-react'
+import { X, Download, Printer, Trash2, Inbox, Sun, Moon, Languages, Eye, EyeOff } from 'lucide-react'
 
 export const AppContext = createContext(null)
 export const useApp = () => useContext(AppContext)
@@ -30,6 +30,11 @@ export function Logo() {
   return <span className="logo"><img alt="PARAL JUMA MASJID" src="/logo.jpg" /></span>
 }
 
+export function ThemeSwitch(){
+  const {dark,toggleTheme,t}=useApp()
+  const title=t('Dark mode','ഡാർക്ക് മോഡ്')
+  return <button type="button" className="icon-btn" title={title} aria-label={title} aria-pressed={dark} onClick={toggleTheme}>{dark?<Sun size={19}/>:<Moon size={19}/>}</button>
+}
 export function Language({compact=false}) {
   const {lang,setLang,t}=useApp()
   return <button type="button" className={'language' + (compact?' compact':'')} aria-label={t('Switch to Malayalam','Switch to English')} onClick={()=>setLang(lang==='en'?'ml':'en')}>

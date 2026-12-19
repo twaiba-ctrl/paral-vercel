@@ -394,6 +394,9 @@ function Registry({ tab, filters, setFilters, edit, remove, view, open }) {
   const { t, data, mutate, toast } = useApp()
   const fileInput=useRef(null)
   const [uploading,setUploading]=useState(false)
+  const [preview,setPreview]=useState(null)
+  const [selectedRows,setSelectedRows]=useState(new Set())
+  const [previewPage,setPreviewPage]=useState(0)
   const [report,setReport]=useState(0)
   const memberCSV=report===1
   const specs=columns(data,memberCSV?'member':'home',t).map(col=>({...col,field:data.fields.find(f=>'extra.'+f.id===col.id)}))
@@ -411,6 +414,7 @@ function Registry({ tab, filters, setFilters, edit, remove, view, open }) {
       const indices=headers.map(h=>head?.indexOf(/^\s*[=+@\-\t\r]/.test(h)?"'"+h:h))
       if(head?.length!==headers.length || indices.includes(-1))throw Error(t('Download the current template and keep its headers.','പുതിയ മാതൃകയിലെ തലക്കെട്ടുകൾ ഉപയോഗിക്കുക.'))
       const rows=records.map((record,index)=>{
+        try {
         if(record.length!==headers.length)throw Error(t('Wrong column count in row ','കോളങ്ങളുടെ എണ്ണം തെറ്റായ വരി ')+(index+2))
         const row={extra:{}}
         specs.forEach(({key,field},i)=>{
@@ -422,10 +426,34 @@ function Registry({ tab, filters, setFilters, edit, remove, view, open }) {
             row.extra[field.id]=['true','yes','1','അതെ'].includes(normalized)
           }else row.extra[field.id]=value
         })
-        return row
+        return {row,index,cells:indices.map((column,i)=>specs[i].key==='password'?(record[column]?'••••':'—'):record[column])}
+        } catch(error){return {index,error:error.message,cells:[]}}
       })
-      await mutate(memberCSV?'/members/import':'/homes/import','POST',{rows},memberCSV?t('Members imported','അംഗങ്ങളെ ചേർത്തു'):t('Households imported','വീടുകൾ ചേർത്തു'))
+      if(!rows.length)throw Error(t('The CSV has no data rows.','CSV ഫയലിൽ വിവരങ്ങളില്ല.'))
+      setPreviewPage(0)
+      setSelectedRows(new Set(rows.filter(r=>!r.error).slice(0,200).map(r=>r.index)))
+      setPreview({name:file.name,headers,rows,memberCSV})
+
     }catch(error){toast(error.message,'error')}finally{setUploading(false)}
+  }
+  async function importSelected(){
+    if(uploading || !preview || !selectedRows.size || selectedRows.size>200)return
+    setUploading(true)
+    try{
+      const chosen=preview.rows.filter(r=>selectedRows.has(r.index))
+      const result=await mutate(preview.memberCSV?'/members/import':'/homes/import','POST',{rows:chosen.map(r=>r.row)},
+        preview.memberCSV?t('Members imported','അംഗങ്ങളെ ചേർത്തു'):t('Households imported','വീടുകൾ ചേർത്തു'),
+        error=>toast(t(error.error,error.ml).replace(/(Row |വരി )(\d+)/,(_,prefix,n)=>prefix+((chosen[Number(n)-2]?.index??Number(n)-2)+2)),'error'))
+      if(result)setPreview(null)
+    }finally{setUploading(false)}
+  }
+  function toggleRow(index){
+    setSelectedRows(previous=>{
+      const next=new Set(previous)
+      if(next.has(index))next.delete(index)
+      else next.add(index)
+      return next
+    })
   }
   const model=directoryModel(data,t)
   const {selected,values,results}=model.filter(filters)
@@ -438,6 +466,20 @@ function Registry({ tab, filters, setFilters, edit, remove, view, open }) {
     <div className="dir-csv-actions"><select style={{width:'auto'}} aria-label={t('Report','റിപ്പോർട്ട്')} value={report} onChange={e=>setReport(Number(e.target.value))}><option value="0">{t('Households','വീടുകൾ')}</option><option value="1">{t('Family members','കുടുംബാംഗങ്ങൾ')}</option></select><button className="btn" onClick={()=>downloadCSV(memberCSV?'Members template':'Households template',headers,[])}><Download size={16} aria-hidden/>{memberCSV?t('Download member CSV template','അംഗങ്ങളുടെ CSV മാതൃക'):t('Download household CSV template','വീടുകളുടെ CSV മാതൃക ഡൗൺലോഡ്')}</button>
     <button className="btn" disabled={uploading} onClick={()=>fileInput.current?.click()}><Upload size={16} aria-hidden/>{uploading?t('Uploading…','അപ്‌ലോഡ് ചെയ്യുന്നു…'):memberCSV?t('Upload members (CSV)','അംഗങ്ങളെ അപ്‌ലോഡ് ചെയ്യുക (CSV)'):t('Upload households (CSV)','വീടുകൾ അപ്‌ലോഡ് ചെയ്യുക (CSV)')}</button>
     <input hidden ref={fileInput} type="file" accept=".csv,text/csv" onChange={upload}/></div>
+    {preview && <Sheet wide title={t('Review CSV import','CSV വിവരങ്ങൾ പരിശോധിക്കുക')} onClose={()=>!uploading&&setPreview(null)}
+      footer={<div className="actions"><button className="btn" disabled={uploading} onClick={()=>setPreview(null)}>{t('Cancel','റദ്ദാക്കുക')}</button>
+        <button className="btn primary" disabled={uploading || !selectedRows.size || selectedRows.size>200} onClick={importSelected}>{t('Import selected','തിരഞ്ഞെടുത്തവ ചേർക്കുക')} ({selectedRows.size})</button></div>}>
+      <div className="stack"><strong>{preview.name}</strong>
+        <p>{t('Choose up to 200 rows to import.','ചേർക്കാൻ പരമാവധി 200 വരികൾ തിരഞ്ഞെടുക്കുക.')}</p>
+        <div className="actions"><button className="btn sm" disabled={uploading} onClick={()=>setSelectedRows(new Set(preview.rows.filter(r=>!r.error).map(r=>r.index)))}>{t('Select all','എല്ലാം തിരഞ്ഞെടുക്കുക')}</button>
+          <button className="btn sm" disabled={uploading} onClick={()=>setSelectedRows(new Set())}>{t('Clear selection','തിരഞ്ഞെടുപ്പ് ഒഴിവാക്കുക')}</button></div>
+        <div style={{overflowX:'auto'}}><table><thead><tr><th>{t('Row','വരി')}</th>{preview.headers.map((h,i)=><th key={i}>{h}</th>)}</tr></thead>
+          <tbody>{preview.rows.slice(previewPage*25,(previewPage+1)*25).map(r=><tr key={r.index}><td><label style={{display:'flex',alignItems:'center',gap:8}}>
+            <input type="checkbox" checked={selectedRows.has(r.index)} disabled={uploading || !!r.error} onChange={()=>toggleRow(r.index)}/>{r.index+2}</label></td>
+            {r.error?<td colSpan={preview.headers.length}>{r.error}</td>:r.cells.map((cell,i)=><td key={i}>{cell||'—'}</td>)}</tr>)}</tbody></table></div>
+        {preview.rows.length>25 && <div className="toolbar"><button className="btn sm" disabled={!previewPage} onClick={()=>setPreviewPage(n=>n-1)}>{t('Previous','മുമ്പത്തെ')}</button>
+          <span>{previewPage+1} / {Math.ceil(preview.rows.length/25)}</span><button className="btn sm" disabled={(previewPage+1)*25>=preview.rows.length} onClick={()=>setPreviewPage(n=>n+1)}>{t('Next','അടുത്തത്')}</button></div>}
+      </div></Sheet>}
     <div className="directory-cards">{results.map(({home,people,matchingMembers})=><button className="house-box" onClick={()=>open(home.id)} key={home.id}><House/><strong>{home.number}</strong><h3>{visible(data,'home','name')&&home.name}</h3><small>{people.length} {t('members','അംഗങ്ങൾ')} · {t('Aged 5+','പ്രായം 5+')} · {home.eligibleMembers} {visible(data,'home','ward')&&home.ward}</small>{filters.search&&<p>{matchingMembers.map(m=>m.name).join(', ')}</p>}</button>)}</div>
     {!results.length&&<p>{t('No matching homes','വീടുകൾ കണ്ടെത്തിയില്ല')}</p>}
     <div className="toolbar"><ExportButtons {...current}/></div></div>

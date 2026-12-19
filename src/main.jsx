@@ -1,3 +1,4 @@
+import './theme.css'
 import React, {useState, useEffect, useRef, useCallback} from 'react'
 import {createRoot} from 'react-dom/client'
 import '@fontsource/manjari/400.css'
@@ -9,6 +10,9 @@ import Login from './Login'
 import Portal from './Portal'
 
 function App(){
+  const [dark,setDark]=useState(()=>localStorage.getItem('pjm.theme') ? localStorage.getItem('pjm.theme')==='dark' : window.matchMedia('(prefers-color-scheme: dark)').matches)
+  useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark])
+  function toggleTheme(){localStorage.setItem('pjm.theme',dark?'light':'dark');setDark(!dark)}
   const [lang,setLang]=useState(()=>localStorage.getItem('pjm.lang')==='ml'?'ml':'en')
   const t=useCallback((en,ml)=>lang==='en'?en:ml,[lang])
   const [data,setData]=useState(undefined)
@@ -130,7 +134,7 @@ function App(){
     document.addEventListener('invalid',invalid,true)
     return ()=>document.removeEventListener('invalid',invalid,true)
   },[t,toast])
-  const value={data,admin:data?.user.role==='admin',t,lang,setLang,mutate,toast,go,page,action,clearAction,refresh}
+  const value={dark,toggleTheme,data,admin:data?.user.role==='admin',t,lang,setLang,mutate,toast,go,page,action,clearAction,refresh}
   return <AppContext.Provider value={value}>
     {data===undefined?<div className="opening"><Logo/>{offline?<button className="btn" onClick={refresh}><RotateCcw/>{t('Connection failed. Retry','വീണ്ടും ശ്രമിക്കുക')}</button>:<span className="loader"/>}</div>:
     data?<Portal key={data.user.role+data.user.id}/>:<Login/>}

@@ -1,0 +1,35 @@
+@media screen {
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --ink: #edf6f2;
+    --muted: #adc3b9;
+    --soft: #243a31;
+    --line: #3a5047;
+    --green: #72d9b1;
+    --gold: #efc477;
+    --danger: #ff9189;
+    --surface: #192b24;
+    color: var(--ink);
+    background: #101d18;
+  }
+  [data-theme="dark"] body:has(.portal),
+  [data-theme="dark"] :is(.login,.opening) {background:#101d18;color:var(--ink)}
+  [data-theme="dark"] :is(.card,.dialog,.house-box,.rail-btn,.global-search,.head-actions .language,.bell,.language,.btn.white,.dir-field-groups section,.chat-pane,.receipt,.ev-pass,.sheet-footer,.sheet-heading) {
+    background:var(--surface);color:var(--ink);border-color:var(--line)
+  }
+  [data-theme="dark"] :is(input,select,textarea,th,.tabs,.portal-choice,.dir-field-groups h3,.chat-list,.chat-compose,.instructions,.due-info,.shortcuts button,.global-search kbd) {
+    background:var(--soft);color:var(--ink);border-color:var(--line)
+  }
+  [data-theme="dark"] :is(.rail-btn.active,.tabs>button.active,.portal-choice button[aria-pressed="true"],.btn:hover,.icon-btn:hover,.language:hover,.chat-list button.selected) {
+    background:#294d3f;color:#a8f0d0
+  }
+  [data-theme="dark"] .btn.primary {background:#228261;color:white}
+  [data-theme="dark"] .btn.danger {background:#8e3938;color:white}
+  [data-theme="dark"] .overview-hero {background:var(--surface);color:var(--ink)}
+  [data-theme="dark"] .overview-hero:after {background-image:linear-gradient(90deg,var(--surface),transparent),url(/masjid.webp);opacity:.55}
+  [data-theme="dark"] .password-wrap input::placeholder,
+  [data-theme="dark"] input::placeholder {color:#a8b9b1}
+}
+@media screen and (max-width:800px) {
+  [data-theme="dark"] .rail {background:#172920}
+}

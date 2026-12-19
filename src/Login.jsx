@@ -1,7 +1,7 @@
 import InstallApp from './InstallApp'
 import React,{useState} from 'react'
 import {ArrowRight, House, LockKeyhole, UserRound, ShieldCheck, CircleHelp, Headset} from 'lucide-react'
-import {useApp,Language,Password,Logo,Sheet} from './ui'
+import {useApp,ThemeSwitch,Language,Password,Logo,Sheet} from './ui'
 import './login.css'
 
 function Ornament(){
@@ -31,7 +31,7 @@ export default function Login(){
       </div>
     </section>
     <section className="signin-panel">
-      <nav className="row"><InstallApp/><Language/></nav>
+      <nav className="row"><InstallApp/><ThemeSwitch/><Language/></nav>
       <div className="signin-content">
         <div className="brand">
           <Logo/>
