@@ -56,3 +56,20 @@
     box-shadow:0 4px 12px #0005;
   }
 }
+
+@media screen {
+  html[data-theme="dark"] .login .brand h1 {color:var(--ink)}
+  html[data-theme="dark"] .login-help {color:var(--muted)}
+  html[data-theme="dark"] .login-help:hover {color:var(--green)}
+  html[data-theme="dark"] .rail-brand {background:transparent}
+  html[data-theme="dark"] .logo {
+    background:transparent;
+    border:0;
+    box-shadow:none;
+    mix-blend-mode:screen;
+  }
+  html[data-theme="dark"] .logo img {
+    filter:grayscale(1) invert(1) contrast(1.2);
+    mix-blend-mode:normal;
+  }
+}
